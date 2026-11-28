@@ -720,19 +720,6 @@ public int GetSliderPosition(String id) {
 
     return position + 1;
 }
-    @SimpleFunction(
-    description = "Get total number of slider images"
-)
-public int GetSliderImageCount(String id) {
-
-    ArrayList<String> urls = sliderImages.get(id);
-
-    if (urls == null) {
-        return 0;
-    }
-
-    return urls.size();
-}
 
 // =====================================
 // GET SLIDER IMAGE COUNT
