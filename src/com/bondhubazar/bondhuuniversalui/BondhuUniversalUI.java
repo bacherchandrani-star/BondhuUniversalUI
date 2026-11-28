@@ -25,6 +25,19 @@ import com.google.appinventor.components.annotations.*;
 import com.google.appinventor.components.common.*;
 import com.google.appinventor.components.runtime.*;
 
+import android.widget.FrameLayout;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
+
+import java.net.URL;
+import java.net.HttpURLConnection;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 @Extension
 @SimpleObject(external = true)
 public class BondhuUniversalUI extends AndroidNonvisibleComponent {
@@ -37,7 +50,18 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
 
     // Container ID অনুযায়ী রাখা হবে
     private final Map<String, ViewGroup> containerMap = new HashMap<>();
+private final Map<String, ArrayList<String>> sliderImages =
+        new HashMap<>();
 
+private final Map<String, Integer> sliderPositions =
+        new HashMap<>();
+
+private final Map<String, ImageView> sliderImageViews =
+        new HashMap<>();
+
+private final ExecutorService imageExecutor =
+        Executors.newFixedThreadPool(3);
+    
     public BondhuUniversalUI(ComponentContainer container) {
         super(container.$form());
 
@@ -394,6 +418,362 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
         return id;
     }
 
+    
+@SimpleFunction(
+    description = "Create a swipeable image slider using image URLs separated by new lines"
+)
+public String CreateImageSlider(
+        AndroidViewComponent parent,
+        String id,
+        String imageUrls,
+        int width,
+        int height) {
+
+    if (!validId(id) || idExists(id)) {
+        return "";
+    }
+
+    final ArrayList<String> urls = new ArrayList<>();
+
+    if (imageUrls != null) {
+        String[] parts = imageUrls.split("\\n");
+
+        for (String item : parts) {
+            String url = item.trim();
+
+            if (!url.isEmpty()) {
+                urls.add(url);
+            }
+        }
+    }
+
+    if (urls.isEmpty()) {
+        return "";
+    }
+
+    FrameLayout slider = new FrameLayout(context);
+
+    ImageView image = new ImageView(context);
+
+    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
+    FrameLayout.LayoutParams imageParams =
+            new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+            );
+
+    slider.addView(image, imageParams);
+
+    slider.setLayoutParams(
+            new ViewGroup.LayoutParams(
+                    convertSize(width),
+                    convertSize(height)
+            )
+    );
+
+    slider.setClipToOutline(true);
+
+    // Slider data save
+    sliderImages.put(id, urls);
+    sliderPositions.put(id, 0);
+    sliderImageViews.put(id, image);
+
+    viewMap.put(id, slider);
+
+    // প্রথম ছবি Load
+    loadSliderImage(id, 0);
+
+    // Swipe system
+    final float[] startX = {0};
+    final float[] startY = {0};
+
+    final int touchSlop =
+            ViewConfiguration.get(context).getScaledTouchSlop();
+
+    slider.setClickable(true);
+
+    slider.setOnTouchListener((v, event) -> {
+
+        switch (event.getAction()) {
+
+            case MotionEvent.ACTION_DOWN:
+
+                startX[0] = event.getX();
+                startY[0] = event.getY();
+
+                return true;
+
+            case MotionEvent.ACTION_UP:
+
+                float dx = event.getX() - startX[0];
+                float dy = event.getY() - startY[0];
+
+                if (Math.abs(dx) > touchSlop &&
+                    Math.abs(dx) > Math.abs(dy)) {
+
+                    if (dx < 0) {
+                        NextImage(id);
+                    } else {
+                        PreviousImage(id);
+                    }
+                }
+
+                v.performClick();
+                return true;
+        }
+
+        return true;
+    });
+
+    addViewToParent(parent, slider, width, height);
+
+    return id;
+}
+
+// =====================================
+// LOAD SLIDER IMAGE
+// =====================================
+
+private void loadSliderImage(
+        String id,
+        int position) {
+
+    ArrayList<String> urls = sliderImages.get(id);
+
+    ImageView image = sliderImageViews.get(id);
+
+    if (urls == null || image == null) return;
+
+    if (position < 0 || position >= urls.size()) return;
+
+    String url = urls.get(position);
+
+    image.setTag(url);
+
+    imageExecutor.execute(() -> {
+
+        HttpURLConnection connection = null;
+        Bitmap bitmap = null;
+
+        try {
+
+            URL imageUrl = new URL(url);
+
+            connection = (HttpURLConnection)
+                    imageUrl.openConnection();
+
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setInstanceFollowRedirects(true);
+
+            connection.connect();
+
+            try (InputStream stream =
+                    connection.getInputStream()) {
+
+                bitmap = BitmapFactory.decodeStream(stream);
+            }
+
+        } catch (Exception e) {
+
+            android.util.Log.e(
+                    "BondhuUniversalUI",
+                    "Slider image error: " + e.getMessage()
+            );
+
+        } finally {
+
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+
+        final Bitmap result = bitmap;
+
+        activity.runOnUiThread(() -> {
+
+            // পুরোনো URL-এর Bitmap যেন নতুন ছবির উপর না বসে
+            if (url.equals(image.getTag())) {
+
+                if (result != null) {
+                    image.setImageBitmap(result);
+                } else {
+                    image.setImageDrawable(null);
+                }
+            }
+        });
+    });
+}
+
+// =====================================
+// NEXT IMAGE
+// =====================================
+
+@SimpleFunction(
+    description = "Show the next slider image"
+)
+public void NextImage(String id) {
+
+    ArrayList<String> urls = sliderImages.get(id);
+
+    if (urls == null || urls.isEmpty()) return;
+
+    int position = sliderPositions.get(id);
+
+    position++;
+
+    if (position >= urls.size()) {
+        position = 0;
+    }
+
+    sliderPositions.put(id, position);
+
+    loadSliderImage(id, position);
+
+    ImageChanged(
+            id,
+            position + 1,
+            urls.get(position)
+    );
+}
+
+// =====================================
+// PREVIOUS IMAGE
+// =====================================
+
+@SimpleFunction(
+    description = "Show the previous slider image"
+)
+public void PreviousImage(String id) {
+
+    ArrayList<String> urls = sliderImages.get(id);
+
+    if (urls == null || urls.isEmpty()) return;
+
+    int position = sliderPositions.get(id);
+
+    position--;
+
+    if (position < 0) {
+        position = urls.size() - 1;
+    }
+
+    sliderPositions.put(id, position);
+
+    loadSliderImage(id, position);
+
+    ImageChanged(
+            id,
+            position + 1,
+            urls.get(position)
+    );
+}
+
+// =====================================
+// SET IMAGE POSITION
+// =====================================
+
+@SimpleFunction(
+    description = "Change slider to a specific image position"
+)
+public void SetSliderPosition(
+        String id,
+        int position) {
+
+    ArrayList<String> urls = sliderImages.get(id);
+
+    if (urls == null || urls.isEmpty()) return;
+
+    // ব্লকে 1 দিলে প্রথম ছবি
+    int index = position - 1;
+
+    if (index < 0 || index >= urls.size()) {
+        return;
+    }
+
+    sliderPositions.put(id, index);
+
+    loadSliderImage(id, index);
+
+    ImageChanged(
+            id,
+            index + 1,
+            urls.get(index)
+    );
+}
+
+// =====================================
+// GET SLIDER POSITION
+// =====================================
+
+@SimpleFunction(
+    description = "Get current image position"
+)
+public int GetSliderPosition(String id) {
+
+    Integer position = sliderPositions.get(id);
+
+    if (position == null) {
+        return 0;
+    }
+
+    return position + 1;
+}
+    @SimpleFunction(
+    description = "Get total number of slider images"
+)
+public int GetSliderImageCount(String id) {
+
+    ArrayList<String> urls = sliderImages.get(id);
+
+    if (urls == null) {
+        return 0;
+    }
+
+    return urls.size();
+}
+
+// =====================================
+// GET SLIDER IMAGE COUNT
+// =====================================
+
+@SimpleFunction(
+    description = "Get total number of slider images"
+);
+public int GetSliderImageCount(String id) {
+
+    ArrayList<String> urls = sliderImages.get(id);
+
+    if (urls == null) {
+        return 0;
+    }
+
+    return urls.size();
+}
+
+// =====================================
+// IMAGE CHANGED EVENT
+// =====================================
+
+@SimpleEvent(
+    description = "Triggered when the slider image changes"
+)
+public void ImageChanged(
+        String id,
+        int position,
+        String imageUrl) {
+
+    EventDispatcher.dispatchEvent(
+            this,
+            "ImageChanged",
+            id,
+            position,
+            imageUrl
+    );
+    }
+        
+
     // =====================================
     // ADD CHILD
     // =====================================
@@ -748,6 +1128,9 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
             }
 
             viewMap.remove(id);
+            sliderImages.remove(id);
+sliderPositions.remove(id);
+sliderImageViews.remove(id);
             containerMap.remove(id);
         });
     }
