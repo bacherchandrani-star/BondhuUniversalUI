@@ -740,7 +740,7 @@ public int GetSliderImageCount(String id) {
 
 @SimpleFunction(
     description = "Get total number of slider images"
-);
+)
 public int GetSliderImageCount(String id) {
 
     ArrayList<String> urls = sliderImages.get(id);
