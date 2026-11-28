@@ -12,22 +12,14 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.widget.LinearLayout;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Button;
+import android.widget.ImageView;
 
-import java.net.URL;
-import java.net.HttpURLConnection;
-import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import com.google.appinventor.components.annotations.*;
 import com.google.appinventor.components.common.*;
@@ -40,42 +32,65 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     private final Activity activity;
     private final Context context;
 
-    private final Map<String, View> views = new HashMap<>();
-    private final Map<String, ViewGroup> containers = new HashMap<>();
+    // সব View ID অনুযায়ী রাখা হবে
+    private final Map<String, View> viewMap = new HashMap<>();
 
-    private final ExecutorService executor =
-            Executors.newFixedThreadPool(3);
+    // Container ID অনুযায়ী রাখা হবে
+    private final Map<String, ViewGroup> containerMap = new HashMap<>();
 
     public BondhuUniversalUI(ComponentContainer container) {
         super(container.$form());
-        activity = container.$context();
+
         context = container.$context();
+        activity = (Activity) container.$context();
     }
 
-    // =========================
-    // ID দিয়ে View খুঁজে বের করা
-    // =========================
+    // =====================================
+    // CORE SYSTEM
+    // =====================================
 
-    private View getView(String id) {
-        return views.get(id);
+    private View findView(String id) {
+        return viewMap.get(id);
     }
 
-    private ViewGroup getGroup(String id) {
-        ViewGroup group = containers.get(id);
-        if (group != null) return group;
+    private ViewGroup findContainer(String id) {
+        ViewGroup group = containerMap.get(id);
 
-        View view = views.get(id);
+        if (group != null) {
+            return group;
+        }
+
+        View view = viewMap.get(id);
+
         if (view instanceof ViewGroup) {
             return (ViewGroup) view;
         }
+
         return null;
     }
 
-    // =========================
-    // Root Parent এর ভিতরে View বসানো
-    // =========================
+    private boolean validId(String id) {
+        return id != null && !id.trim().isEmpty();
+    }
 
-    private void addToParent(AndroidViewComponent parent, View child) {
+    private boolean idExists(String id) {
+        return viewMap.containsKey(id);
+    }
+
+    private int convertSize(int size) {
+        if (size == -1 || size == -2) {
+            return size;
+        }
+
+        return (int) (size * context.getResources()
+                .getDisplayMetrics().density);
+    }
+
+    private void addViewToParent(
+            AndroidViewComponent parent,
+            View child,
+            int width,
+            int height) {
 
         if (parent == null || child == null) return;
 
@@ -83,21 +98,52 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
 
         if (!(parentView instanceof ViewGroup)) return;
 
-        ViewGroup group = (ViewGroup) parentView;
+        ViewGroup parentGroup = (ViewGroup) parentView;
 
         activity.runOnUiThread(() -> {
+
             if (child.getParent() != null) {
-                ((ViewGroup) child.getParent()).removeView(child);
+                ((ViewGroup) child.getParent())
+                        .removeView(child);
             }
-            group.addView(child);
+
+            ViewGroup.LayoutParams params =
+                    new ViewGroup.LayoutParams(
+                            convertSize(width),
+                            convertSize(height)
+                    );
+
+            parentGroup.addView(child, params);
         });
     }
 
-    // =========================
-    // Create Container
-    // =========================
+    private void addViewToContainer(
+            String parentId,
+            String childId) {
 
-    @SimpleFunction(description = "Create a vertical or horizontal UI container")
+        ViewGroup parent = findContainer(parentId);
+        View child = findView(childId);
+
+        if (parent == null || child == null) return;
+
+        activity.runOnUiThread(() -> {
+
+            if (child.getParent() != null) {
+                ((ViewGroup) child.getParent())
+                        .removeView(child);
+            }
+
+            parent.addView(child);
+        });
+    }
+
+    // =====================================
+    // CREATE CONTAINER
+    // =====================================
+
+    @SimpleFunction(
+        description = "Create a vertical or horizontal container"
+    )
     public String CreateContainer(
             AndroidViewComponent parent,
             String id,
@@ -105,205 +151,172 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
             int width,
             int height) {
 
+        if (!validId(id) || idExists(id)) {
+            return "";
+        }
+
         LinearLayout layout = new LinearLayout(context);
 
-        if (orientation.equalsIgnoreCase("horizontal")) {
+        if ("horizontal".equalsIgnoreCase(orientation)) {
             layout.setOrientation(LinearLayout.HORIZONTAL);
         } else {
             layout.setOrientation(LinearLayout.VERTICAL);
         }
 
-        layout.setGravity(Gravity.CENTER_VERTICAL);
+        layout.setGravity(Gravity.TOP);
 
-        layout.setLayoutParams(new ViewGroup.LayoutParams(
-                width,
-                height
-        ));
+        layout.setLayoutParams(
+                new ViewGroup.LayoutParams(
+                        convertSize(width),
+                        convertSize(height)
+                )
+        );
 
-        views.put(id, layout);
-        containers.put(id, layout);
+        viewMap.put(id, layout);
+        containerMap.put(id, layout);
 
-        addToParent(parent, layout);
+        addViewToParent(parent, layout, width, height);
 
         return id;
     }
 
-    // =========================
-    // Create Card
-    // =========================
+    // =====================================
+    // CREATE FRAME
+    // =====================================
 
-    @SimpleFunction(description = "Create a card with corner, shadow and border")
+    @SimpleFunction(
+        description = "Create a Frame container"
+    )
+    public String CreateFrame(
+            AndroidViewComponent parent,
+            String id,
+            int width,
+            int height) {
+
+        if (!validId(id) || idExists(id)) {
+            return "";
+        }
+
+        FrameLayout frame = new FrameLayout(context);
+
+        frame.setLayoutParams(
+                new ViewGroup.LayoutParams(
+                        convertSize(width),
+                        convertSize(height)
+                )
+        );
+
+        viewMap.put(id, frame);
+        containerMap.put(id, frame);
+
+        addViewToParent(parent, frame, width, height);
+
+        return id;
+    }
+
+    // =====================================
+    // CREATE CARD
+    // =====================================
+
+    @SimpleFunction(
+        description = "Create a customizable card"
+    )
     public String CreateCard(
             AndroidViewComponent parent,
             String id,
             int width,
             int height,
             int backgroundColor,
-            int cornerRadius,
+            int radius,
             int borderWidth,
             int borderColor,
             float elevation) {
 
+        if (!validId(id) || idExists(id)) {
+            return "";
+        }
+
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
 
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(backgroundColor);
-        drawable.setCornerRadius(cornerRadius);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(backgroundColor);
+        background.setCornerRadius(convertSize(radius));
 
         if (borderWidth > 0) {
-            drawable.setStroke(borderWidth, borderColor);
+            background.setStroke(
+                    convertSize(borderWidth),
+                    borderColor
+            );
         }
 
-        card.setBackground(drawable);
+        card.setBackground(background);
         card.setClipToOutline(true);
 
-        card.setElevation(elevation);
-
-        card.setLayoutParams(new ViewGroup.LayoutParams(
-                width,
-                height
-        ));
-
-        views.put(id, card);
-        containers.put(id, card);
-
-        addToParent(parent, card);
-
-        return id;
-    }
-
-    // =========================
-    // Create Image
-    // =========================
-
-    @SimpleFunction(description = "Create image from URL")
-    public String CreateImage(
-            AndroidViewComponent parent,
-            String id,
-            String imageUrl,
-            int width,
-            int height,
-            String scaleType) {
-
-        ImageView image = new ImageView(context);
-
-        image.setLayoutParams(new ViewGroup.LayoutParams(
-                width,
-                height
-        ));
-
-        setScaleType(image, scaleType);
-
-        views.put(id, image);
-
-        addToParent(parent, image);
-
-        loadImage(image, imageUrl);
-
-        return id;
-    }
-
-    // =========================
-    // Image Slider
-    // =========================
-
-    @SimpleFunction(description = "Create a swipeable horizontal image slider")
-    public String CreateImageSlider(
-            AndroidViewComponent parent,
-            String id,
-            String imageUrls,
-            int width,
-            int height) {
-
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setFillViewport(true);
-
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-
-        scroll.addView(row);
-
-        String[] urls = imageUrls.split("\\n");
-
-        for (String url : urls) {
-
-            if (url.trim().isEmpty()) continue;
-
-            ImageView image = new ImageView(context);
-
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-
-            image.setLayoutParams(new LinearLayout.LayoutParams(
-                    width,
-                    height
-            ));
-
-            row.addView(image);
-
-            loadImage(image, url.trim());
+        if (Build.VERSION.SDK_INT >= 21) {
+            card.setElevation(
+                    convertSize((int) elevation)
+            );
         }
 
-        scroll.setLayoutParams(new ViewGroup.LayoutParams(
-                width,
-                height
-        ));
+        viewMap.put(id, card);
+        containerMap.put(id, card);
 
-        views.put(id, scroll);
-        containers.put(id, row);
-
-        addToParent(parent, scroll);
+        addViewToParent(parent, card, width, height);
 
         return id;
     }
 
-    // =========================
-    // Create Text
-    // =========================
+    // =====================================
+    // CREATE TEXT
+    // =====================================
 
-    @SimpleFunction(description = "Create text view")
+    @SimpleFunction(
+        description = "Create customizable text"
+    )
     public String CreateText(
             AndroidViewComponent parent,
             String id,
             String text,
-            int textSize,
+            float textSize,
             int textColor,
             boolean bold,
             int width,
             int height) {
 
-        TextView tv = new TextView(context);
-
-        tv.setText(text);
-        tv.setTextSize(textSize);
-        tv.setTextColor(textColor);
-
-        if (bold) {
-            tv.setTypeface(null, Typeface.BOLD);
+        if (!validId(id) || idExists(id)) {
+            return "";
         }
 
-        tv.setGravity(Gravity.CENTER_VERTICAL);
+        TextView textView = new TextView(context);
 
-        tv.setLayoutParams(new ViewGroup.LayoutParams(
-                width,
-                height
-        ));
+        textView.setText(text);
+        textView.setTextSize(textSize);
+        textView.setTextColor(textColor);
 
-        views.put(id, tv);
+        if (bold) {
+            textView.setTypeface(
+                    Typeface.DEFAULT,
+                    Typeface.BOLD
+            );
+        }
 
-        addToParent(parent, tv);
+        textView.setGravity(Gravity.CENTER_VERTICAL);
+
+        viewMap.put(id, textView);
+
+        addViewToParent(parent, textView, width, height);
 
         return id;
     }
 
-    // =========================
-    // Create Button
-    // =========================
+    // =====================================
+    // CREATE BUTTON
+    // =====================================
 
-    @SimpleFunction(description = "Create a styled button")
+    @SimpleFunction(
+        description = "Create a custom button"
+    )
     public String CreateButton(
             AndroidViewComponent parent,
             String id,
@@ -312,7 +325,11 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
             int height,
             int backgroundColor,
             int textColor,
-            int cornerRadius) {
+            int radius) {
+
+        if (!validId(id) || idExists(id)) {
+            return "";
+        }
 
         Button button = new Button(context);
 
@@ -321,190 +338,309 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
 
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(backgroundColor);
-        drawable.setCornerRadius(cornerRadius);
+        drawable.setCornerRadius(convertSize(radius));
 
         button.setBackground(drawable);
 
-        button.setLayoutParams(new ViewGroup.LayoutParams(
-                width,
-                height
-        ));
+        viewMap.put(id, button);
 
-        views.put(id, button);
-
-        addToParent(parent, button);
+        addViewToParent(parent, button, width, height);
 
         return id;
     }
 
-    // =========================
-    // Add Child
-    // =========================
+    // =====================================
+    // CREATE IMAGE VIEW
+    // =====================================
 
-    @SimpleFunction(description = "Add a UI element inside another UI")
-    public void AddChild(String parentId, String childId) {
+    @SimpleFunction(
+        description = "Create an image view"
+    )
+    public String CreateImage(
+            AndroidViewComponent parent,
+            String id,
+            int width,
+            int height,
+            String scaleType) {
 
-        ViewGroup parent = getGroup(parentId);
-        View child = getView(childId);
+        if (!validId(id) || idExists(id)) {
+            return "";
+        }
 
-        if (parent == null || child == null) return;
+        ImageView image = new ImageView(context);
 
-        activity.runOnUiThread(() -> {
+        if ("fit".equalsIgnoreCase(scaleType)) {
+            image.setScaleType(
+                    ImageView.ScaleType.FIT_CENTER
+            );
+        } else if ("center".equalsIgnoreCase(scaleType)) {
+            image.setScaleType(
+                    ImageView.ScaleType.CENTER
+            );
+        } else if ("fitxy".equalsIgnoreCase(scaleType)) {
+            image.setScaleType(
+                    ImageView.ScaleType.FIT_XY
+            );
+        } else {
+            image.setScaleType(
+                    ImageView.ScaleType.CENTER_CROP
+            );
+        }
 
-            if (child.getParent() != null) {
-                ((ViewGroup) child.getParent()).removeView(child);
-            }
+        viewMap.put(id, image);
 
-            parent.addView(child);
-        });
+        addViewToParent(parent, image, width, height);
+
+        return id;
     }
 
-    // =========================
-    // Set Text
-    // =========================
+    // =====================================
+    // ADD CHILD
+    // =====================================
+
+    @SimpleFunction(
+        description = "Add a child UI inside another UI"
+    )
+    public void AddChild(
+            String parentId,
+            String childId) {
+
+        addViewToContainer(parentId, childId);
+    }
+
+    // =====================================
+    // SET TEXT
+    // =====================================
 
     @SimpleFunction
     public void SetText(String id, String text) {
 
-        View view = getView(id);
+        View view = findView(id);
 
-        if (view instanceof TextView) {
-            activity.runOnUiThread(() ->
-                    ((TextView) view).setText(text));
-        }
+        if (!(view instanceof TextView)) return;
+
+        activity.runOnUiThread(() ->
+                ((TextView) view).setText(text)
+        );
     }
 
-    // =========================
-    // Set Background
-    // =========================
+    // =====================================
+    // SET BACKGROUND
+    // =====================================
 
     @SimpleFunction
     public void SetBackground(String id, int color) {
 
-        View view = getView(id);
+        View view = findView(id);
 
         if (view == null) return;
 
-        activity.runOnUiThread(() -> view.setBackgroundColor(color));
+        activity.runOnUiThread(() ->
+                view.setBackgroundColor(color)
+        );
     }
 
-    // =========================
-    // Set Corner Radius
-    // =========================
+    // =====================================
+    // SET CORNER
+    // =====================================
 
     @SimpleFunction
-    public void SetCorner(String id, int radius, int color) {
+    public void SetCorner(
+            String id,
+            int radius,
+            int backgroundColor) {
 
-        View view = getView(id);
+        View view = findView(id);
 
         if (view == null) return;
 
         GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
-        drawable.setCornerRadius(radius);
 
-        activity.runOnUiThread(() -> view.setBackground(drawable));
-    }
-
-    // =========================
-    // Set Border
-    // =========================
-
-    @SimpleFunction
-    public void SetBorder(String id, int width, int color, int backgroundColor, int radius) {
-
-        View view = getView(id);
-
-        if (view == null) return;
-
-        GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(backgroundColor);
-        drawable.setCornerRadius(radius);
-        drawable.setStroke(width, color);
+        drawable.setCornerRadius(convertSize(radius));
 
-        activity.runOnUiThread(() -> view.setBackground(drawable));
+        activity.runOnUiThread(() ->
+                view.setBackground(drawable)
+        );
     }
 
-    // =========================
-    // Set Shadow
-    // =========================
+    // =====================================
+    // SET BORDER
+    // =====================================
+
+    @SimpleFunction
+    public void SetBorder(
+            String id,
+            int borderWidth,
+            int borderColor,
+            int backgroundColor,
+            int radius) {
+
+        View view = findView(id);
+
+        if (view == null) return;
+
+        GradientDrawable drawable = new GradientDrawable();
+
+        drawable.setColor(backgroundColor);
+        drawable.setCornerRadius(convertSize(radius));
+
+        drawable.setStroke(
+                convertSize(borderWidth),
+                borderColor
+        );
+
+        activity.runOnUiThread(() ->
+                view.setBackground(drawable)
+        );
+    }
+
+    // =====================================
+    // SET SHADOW
+    // =====================================
 
     @SimpleFunction
     public void SetShadow(String id, float elevation) {
 
-        View view = getView(id);
+        View view = findView(id);
+
+        if (view == null || Build.VERSION.SDK_INT < 21) {
+            return;
+        }
+
+        activity.runOnUiThread(() ->
+                view.setElevation(convertSize((int) elevation))
+        );
+    }
+
+    // =====================================
+    // SET PADDING
+    // =====================================
+
+    @SimpleFunction
+    public void SetPadding(
+            String id,
+            int left,
+            int top,
+            int right,
+            int bottom) {
+
+        View view = findView(id);
 
         if (view == null) return;
 
-        activity.runOnUiThread(() -> view.setElevation(elevation));
+        activity.runOnUiThread(() -> {
+
+            view.setPadding(
+                    convertSize(left),
+                    convertSize(top),
+                    convertSize(right),
+                    convertSize(bottom)
+            );
+        });
     }
 
-    // =========================
-    // Set Visibility
-    // =========================
+    // =====================================
+    // SET SIZE
+    // =====================================
 
     @SimpleFunction
-    public void SetVisible(String id, boolean visible) {
+    public void SetSize(
+            String id,
+            int width,
+            int height) {
 
-        View view = getView(id);
+        View view = findView(id);
+
+        if (view == null) return;
+
+        activity.runOnUiThread(() -> {
+
+            ViewGroup.LayoutParams params =
+                    view.getLayoutParams();
+
+            if (params == null) {
+                params = new ViewGroup.LayoutParams(
+                        convertSize(width),
+                        convertSize(height)
+                );
+            } else {
+                params.width = convertSize(width);
+                params.height = convertSize(height);
+            }
+
+            view.setLayoutParams(params);
+        });
+    }
+
+    // =====================================
+    // VISIBILITY
+    // =====================================
+
+    @SimpleFunction
+    public void SetVisible(
+            String id,
+            boolean visible) {
+
+        View view = findView(id);
 
         if (view == null) return;
 
         activity.runOnUiThread(() ->
-                view.setVisibility(visible ? View.VISIBLE : View.GONE));
+                view.setVisibility(
+                        visible ? View.VISIBLE : View.GONE
+                )
+        );
     }
 
-    // =========================
-    // Set Padding
-    // =========================
+    // =====================================
+    // ALPHA
+    // =====================================
 
     @SimpleFunction
-    public void SetPadding(String id, int left, int top, int right, int bottom) {
+    public void SetAlpha(
+            String id,
+            float alpha) {
 
-        View view = getView(id);
+        View view = findView(id);
 
         if (view == null) return;
 
         activity.runOnUiThread(() ->
-                view.setPadding(left, top, right, bottom));
+                view.setAlpha(
+                        Math.max(0f, Math.min(1f, alpha))
+                )
+        );
     }
 
-    // =========================
-    // Set Rotation
-    // =========================
+    // =====================================
+    // ROTATION
+    // =====================================
 
     @SimpleFunction
-    public void SetRotation(String id, float degrees) {
+    public void SetRotation(
+            String id,
+            float degrees) {
 
-        View view = getView(id);
+        View view = findView(id);
 
         if (view == null) return;
 
-        activity.runOnUiThread(() -> view.setRotation(degrees));
+        activity.runOnUiThread(() ->
+                view.setRotation(degrees)
+        );
     }
 
-    // =========================
-    // Set Alpha
-    // =========================
+    // =====================================
+    // CLICK SYSTEM
+    // =====================================
 
-    @SimpleFunction
-    public void SetAlpha(String id, float alpha) {
-
-        View view = getView(id);
-
-        if (view == null) return;
-
-        activity.runOnUiThread(() -> view.setAlpha(alpha));
-    }
-
-    // =========================
-    // Click Event
-    // =========================
-
-    @SimpleFunction(description = "Attach click event to any UI")
+    @SimpleFunction(
+        description = "Enable click event for any UI"
+    )
     public void EnableClick(String id) {
 
-        View view = getView(id);
+        View view = findView(id);
 
         if (view == null) return;
 
@@ -513,173 +649,184 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
             view.setClickable(true);
 
             view.setOnClickListener(v ->
-                    Clicked(id));
+                    Clicked(id)
+            );
         });
     }
 
-    @SimpleEvent(description = "Triggered when a UI is clicked")
+    @SimpleEvent(
+        description = "Triggered when a UI is clicked"
+    )
     public void Clicked(String id) {
-        EventDispatcher.dispatchEvent(this, "Clicked", id);
+
+        EventDispatcher.dispatchEvent(
+                this,
+                "Clicked",
+                id
+        );
     }
 
-    // =========================
-    // Ripple Effect
-    // =========================
-
-    @SimpleFunction(description = "Enable ripple effect on any UI")
-    public void EnableRipple(String id, int rippleColor) {
-
-        View view = getView(id);
-
-        if (view == null) return;
-
-        activity.runOnUiThread(() -> {
-
-            android.graphics.drawable.Drawable background = view.getBackground();
-
-            android.graphics.drawable.Drawable mask = null;
-
-            GradientDrawable shape = new GradientDrawable();
-            shape.setColor(Color.WHITE);
-            shape.setCornerRadius(20);
-
-            mask = shape;
-
-            if (Build.VERSION.SDK_INT >= 21) {
-
-                RippleDrawable ripple = new RippleDrawable(
-                        ColorStateList.valueOf(rippleColor),
-                        background,
-                        mask
-                );
-
-                view.setBackground(ripple);
-            }
-        });
-    }
-
-    // =========================
-    // Set Image URL
-    // =========================
+    // =====================================
+    // LONG CLICK
+    // =====================================
 
     @SimpleFunction
-    public void SetImage(String id, String url) {
+    public void EnableLongClick(String id) {
 
-        View view = getView(id);
-
-        if (!(view instanceof ImageView)) return;
-
-        loadImage((ImageView) view, url);
-    }
-
-    // =========================
-    // Image Scale Type
-    // =========================
-
-    private void setScaleType(ImageView image, String type) {
-
-        if (type.equalsIgnoreCase("fit")) {
-            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        } else if (type.equalsIgnoreCase("center")) {
-            image.setScaleType(ImageView.ScaleType.CENTER);
-        } else if (type.equalsIgnoreCase("fitxy")) {
-            image.setScaleType(ImageView.ScaleType.FIT_XY);
-        } else {
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        }
-    }
-
-    // =========================
-    // Image Loading
-    // =========================
-
-    private void loadImage(ImageView image, String url) {
-
-        executor.execute(() -> {
-
-            HttpURLConnection connection = null;
-
-            try {
-
-                URL link = new URL(url);
-
-                connection = (HttpURLConnection) link.openConnection();
-
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(10000);
-                connection.setInstanceFollowRedirects(true);
-
-                connection.connect();
-
-                InputStream stream = connection.getInputStream();
-
-                android.graphics.Bitmap bitmap =
-                        android.graphics.BitmapFactory.decodeStream(stream);
-
-                stream.close();
-
-                if (bitmap != null) {
-
-                    activity.runOnUiThread(() ->
-                            image.setImageBitmap(bitmap));
-                }
-
-            } catch (Exception e) {
-
-                android.util.Log.e("BondhuUniversalUI",
-                        "Image loading error: " + e.getMessage());
-
-            } finally {
-
-                if (connection != null) {
-                    connection.disconnect();
-                }
-            }
-        });
-    }
-
-    // =========================
-    // Remove UI
-    // =========================
-
-    @SimpleFunction(description = "Remove a UI element by ID")
-    public void RemoveUI(String id) {
-
-        View view = getView(id);
+        View view = findView(id);
 
         if (view == null) return;
 
         activity.runOnUiThread(() -> {
 
-            if (view.getParent() != null) {
-                ((ViewGroup) view.getParent()).removeView(view);
-            }
+            view.setOnLongClickListener(v -> {
 
-            views.remove(id);
-            containers.remove(id);
+                LongClicked(id);
+
+                return true;
+            });
         });
     }
 
-    // =========================
-    // Clear Container
-    // =========================
+    @SimpleEvent
+    public void LongClicked(String id) {
 
-    @SimpleFunction(description = "Remove all children from a container")
+        EventDispatcher.dispatchEvent(
+                this,
+                "LongClicked",
+                id
+        );
+    }
+
+    // =====================================
+    // RIPPLE
+    // =====================================
+
+    @SimpleFunction
+    public void EnableRipple(
+            String id,
+            int rippleColor) {
+
+        View view = findView(id);
+
+        if (view == null || Build.VERSION.SDK_INT < 21) {
+            return;
+        }
+
+        activity.runOnUiThread(() -> {
+
+            android.graphics.drawable.Drawable original =
+                    view.getBackground();
+
+            RippleDrawable ripple = new RippleDrawable(
+                    ColorStateList.valueOf(rippleColor),
+                    original,
+                    null
+            );
+
+            view.setBackground(ripple);
+            view.setClickable(true);
+        });
+    }
+
+    // =====================================
+    // REMOVE UI
+    // =====================================
+
+    @SimpleFunction
+    public void RemoveUI(String id) {
+
+        View view = findView(id);
+
+        if (view == null) return;
+
+        activity.runOnUiThread(() -> {
+
+            if (view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) view.getParent())
+                        .removeView(view);
+            }
+
+            viewMap.remove(id);
+            containerMap.remove(id);
+        });
+    }
+
+    // =====================================
+    // CLEAR CONTAINER
+    // =====================================
+
+    @SimpleFunction
     public void ClearContainer(String id) {
 
-        ViewGroup group = getGroup(id);
+        ViewGroup group = findContainer(id);
 
         if (group == null) return;
 
-        activity.runOnUiThread(() -> group.removeAllViews());
+        activity.runOnUiThread(() -> {
+
+            group.removeAllViews();
+
+            // Child ID-গুলো Registry থেকে সরানো
+            removeDescendants(group);
+        });
     }
 
-    // =========================
-    // Get UI
-    // =========================
+    private void removeDescendants(ViewGroup group) {
 
-    @SimpleFunction(description = "Check if UI ID exists")
+        for (int i = 0; i < group.getChildCount(); i++) {
+
+            View child = group.getChildAt(i);
+
+            String childId = null;
+
+            for (Map.Entry<String, View> entry :
+                    viewMap.entrySet()) {
+
+                if (entry.getValue() == child) {
+                    childId = entry.getKey();
+                    break;
+                }
+            }
+
+            if (childId != null) {
+                containerMap.remove(childId);
+                viewMap.remove(childId);
+            }
+
+            if (child instanceof ViewGroup) {
+                removeDescendants((ViewGroup) child);
+            }
+        }
+    }
+
+    // =====================================
+    // EXISTS
+    // =====================================
+
+    @SimpleFunction
     public boolean Exists(String id) {
-        return views.containsKey(id);
+
+        return viewMap.containsKey(id);
+    }
+
+    // =====================================
+    // GET EXTENSION NAME
+    // =====================================
+
+    @SimpleFunction
+    public String GetExtensionName() {
+
+        return "BondhuUniversalUI V2";
+    }
+
+    // =====================================
+    // GET UI COUNT
+    // =====================================
+
+    @SimpleFunction
+    public int GetUICount() {
+
+        return viewMap.size();
     }
 }
