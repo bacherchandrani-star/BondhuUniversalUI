@@ -38,6 +38,9 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import android.os.Handler;
+import android.os.Looper;
+
 @Extension
 @SimpleObject(external = true)
 public class BondhuUniversalUI extends AndroidNonvisibleComponent {
@@ -59,9 +62,16 @@ private final Map<String, Integer> sliderPositions =
 private final Map<String, ImageView> sliderImageViews =
         new HashMap<>();
 
+    
 private final ExecutorService imageExecutor =
         Executors.newFixedThreadPool(3);
-    
+    // Advanced Slider Controller
+
+private final Handler sliderHandler =
+        new Handler(Looper.getMainLooper());
+
+private final Map<String, Runnable> autoSlideTasks =
+        new HashMap<>();
     public BondhuUniversalUI(ComponentContainer container) {
         super(container.$form());
 
@@ -760,7 +770,57 @@ public void ImageChanged(
     );
     }
         
+@SimpleFunction(
+    description = "Start automatic image sliding"
+)
+public void StartAutoSlide(String id, int interval) {
 
+    StopAutoSlide(id);
+
+    ArrayList<String> images = sliderImages.get(id);
+
+    if (images == null || images.size() <= 1) return;
+
+    if (interval < 500) interval = 500;
+
+    final int delay = interval;
+
+    Runnable task = new Runnable() {
+        @Override
+        public void run() {
+
+            NextImage(id);
+
+            sliderHandler.postDelayed(this, delay);
+        }
+    };
+
+    autoSlideTasks.put(id, task);
+
+    sliderHandler.postDelayed(task, delay);
+    }
+
+@SimpleFunction(
+    description = "Stop automatic image sliding"
+)
+public void StopAutoSlide(String id) {
+
+    Runnable task = autoSlideTasks.remove(id);
+
+    if (task != null) {
+        sliderHandler.removeCallbacks(task);
+    }
+}
+
+    @SimpleFunction(
+    description = "Check whether auto slide is running"
+)
+public boolean IsAutoSlideRunning(String id) {
+
+    return autoSlideTasks.containsKey(id);
+}
+
+    
     // =====================================
     // ADD CHILD
     // =====================================
