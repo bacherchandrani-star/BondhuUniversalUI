@@ -301,36 +301,33 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     // =====================================
 
     @SimpleFunction(description = "Create a custom button")
-    public String CreateButton(
-            AndroidViewComponent parent,
-            String id,
-            String text,
-            int width,
-            int height,
-            int backgroundColor,
-            int textColor,
-            int radius) {
+public void CreateButton(
+        AndroidViewComponent parent,
+        String id,
+        String text,
+        int width,
+        int height,
+        int backgroundColor,
+        int textColor,
+        int radius) {
 
-        if (!validId(id) || idExists(id)) return "";
+    if (!validId(id) || idExists(id)) return;
 
-        Button button = new Button(context);
+    Button button = new Button(context);
 
-        button.setText(text);
-        button.setTextColor(textColor);
+    button.setText(text);
+    button.setTextColor(textColor);
 
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(backgroundColor);
-        bg.setCornerRadius(convertSize(radius));
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(backgroundColor);
+    bg.setCornerRadius(convertSize(radius));
 
-        button.setBackground(bg);
+    button.setBackground(bg);
 
-        viewMap.put(id, button);
+    viewMap.put(id, button);
 
-        addViewToParent(parent, button, width, height);
-
-        return id;
-    }
-
+    addViewToParent(parent, button, width, height);
+}
     // =====================================
     // CREATE IMAGE
     // =====================================
