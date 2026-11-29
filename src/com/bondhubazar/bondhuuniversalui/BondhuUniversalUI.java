@@ -44,24 +44,27 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     private final Activity activity;
     private final Context context;
 
-    private final Map<String, View> viewMap = new HashMap<>();
-    private final Map<String, ViewGroup> containerMap = new HashMap<>();
+    // সব UI View এখানে ID অনুযায়ী থাকবে
+    private final HashMap<String, View> viewMap = new HashMap<>();
+
+    // Container View-গুলো এখানে থাকবে
+    private final HashMap<String, ViewGroup> containerMap = new HashMap<>();
 
     // Slider data
-    private final Map<String, ArrayList<String>> sliderImages = new HashMap<>();
-    private final Map<String, Integer> sliderPositions = new HashMap<>();
-    private final Map<String, ImageView> sliderImageViews = new HashMap<>();
+    private final HashMap<String, ArrayList<String>> sliderImages = new HashMap<>();
+    private final HashMap<String, Integer> sliderPositions = new HashMap<>();
+    private final HashMap<String, ImageView> sliderImageViews = new HashMap<>();
 
     // Indicator data
-    private final Map<String, LinearLayout> sliderDots = new HashMap<>();
-    private final Map<String, TextView> sliderCounters = new HashMap<>();
-    private final Map<String, Integer> sliderActiveColors = new HashMap<>();
-    private final Map<String, Integer> sliderInactiveColors = new HashMap<>();
-    private final Map<String, View> sliderIndicators = new HashMap<>();
+    private final HashMap<String, LinearLayout> sliderDots = new HashMap<>();
+    private final HashMap<String, TextView> sliderCounters = new HashMap<>();
+    private final HashMap<String, Integer> sliderActiveColors = new HashMap<>();
+    private final HashMap<String, Integer> sliderInactiveColors = new HashMap<>();
+    private final HashMap<String, View> sliderIndicators = new HashMap<>();
 
     // Auto slide
     private final Handler sliderHandler = new Handler(Looper.getMainLooper());
-    private final Map<String, Runnable> autoSlideTasks = new HashMap<>();
+    private final HashMap<String, Runnable> autoSlideTasks = new HashMap<>();
 
     private final ExecutorService imageExecutor =
             Executors.newFixedThreadPool(3);
@@ -89,6 +92,7 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     }
 
     private ViewGroup findContainer(String id) {
+
         ViewGroup group = containerMap.get(id);
 
         if (group != null) {
@@ -105,6 +109,7 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     }
 
     private int convertSize(int size) {
+
         if (size == -1 || size == -2) {
             return size;
         }
@@ -167,14 +172,14 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     // =====================================
 
     @SimpleFunction(description = "Create a vertical or horizontal container")
-    public String CreateContainer(
+    public void CreateContainer(
             AndroidViewComponent parent,
             String id,
             String orientation,
             int width,
             int height) {
 
-        if (!validId(id) || idExists(id)) return "";
+        if (!validId(id) || idExists(id)) return;
 
         LinearLayout layout = new LinearLayout(context);
 
@@ -190,8 +195,6 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
         containerMap.put(id, layout);
 
         addViewToParent(parent, layout, width, height);
-
-        return id;
     }
 
     // =====================================
@@ -199,13 +202,13 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     // =====================================
 
     @SimpleFunction(description = "Create a Frame container")
-    public String CreateFrame(
+    public void CreateFrame(
             AndroidViewComponent parent,
             String id,
             int width,
             int height) {
 
-        if (!validId(id) || idExists(id)) return "";
+        if (!validId(id) || idExists(id)) return;
 
         FrameLayout frame = new FrameLayout(context);
 
@@ -213,8 +216,6 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
         containerMap.put(id, frame);
 
         addViewToParent(parent, frame, width, height);
-
-        return id;
     }
 
     // =====================================
@@ -222,7 +223,7 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     // =====================================
 
     @SimpleFunction(description = "Create a customizable card")
-    public String CreateCard(
+    public void CreateCard(
             AndroidViewComponent parent,
             String id,
             int width,
@@ -233,7 +234,7 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
             int borderColor,
             float elevation) {
 
-        if (!validId(id) || idExists(id)) return "";
+        if (!validId(id) || idExists(id)) return;
 
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -257,8 +258,6 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
         containerMap.put(id, card);
 
         addViewToParent(parent, card, width, height);
-
-        return id;
     }
 
     // =====================================
@@ -266,7 +265,7 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     // =====================================
 
     @SimpleFunction(description = "Create customizable text")
-    public String CreateText(
+    public void CreateText(
             AndroidViewComponent parent,
             String id,
             String text,
@@ -276,7 +275,7 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
             int width,
             int height) {
 
-        if (!validId(id) || idExists(id)) return "";
+        if (!validId(id) || idExists(id)) return;
 
         TextView tv = new TextView(context);
 
@@ -292,8 +291,6 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
         viewMap.put(id, tv);
 
         addViewToParent(parent, tv, width, height);
-
-        return id;
     }
 
     // =====================================
@@ -301,46 +298,47 @@ public class BondhuUniversalUI extends AndroidNonvisibleComponent {
     // =====================================
 
     @SimpleFunction(description = "Create a custom button")
-public void CreateButton(
-        AndroidViewComponent parent,
-        String id,
-        String text,
-        int width,
-        int height,
-        int backgroundColor,
-        int textColor,
-        int radius) {
+    public void CreateButton(
+            AndroidViewComponent parent,
+            String id,
+            String text,
+            int width,
+            int height,
+            int backgroundColor,
+            int textColor,
+            int radius) {
 
-    if (!validId(id) || idExists(id)) return;
+        if (!validId(id) || idExists(id)) return;
 
-    Button button = new Button(context);
+        Button button = new Button(context);
 
-    button.setText(text);
-    button.setTextColor(textColor);
+        button.setText(text);
+        button.setTextColor(textColor);
 
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(backgroundColor);
-    bg.setCornerRadius(convertSize(radius));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(backgroundColor);
+        bg.setCornerRadius(convertSize(radius));
 
-    button.setBackground(bg);
+        button.setBackground(bg);
 
-    viewMap.put(id, button);
+        viewMap.put(id, button);
 
-    addViewToParent(parent, button, width, height);
-}
+        addViewToParent(parent, button, width, height);
+    }
+
     // =====================================
     // CREATE IMAGE
     // =====================================
 
     @SimpleFunction(description = "Create an image view")
-    public String CreateImage(
+    public void CreateImage(
             AndroidViewComponent parent,
             String id,
             int width,
             int height,
             String scaleType) {
 
-        if (!validId(id) || idExists(id)) return "";
+        if (!validId(id) || idExists(id)) return;
 
         ImageView image = new ImageView(context);
 
@@ -357,8 +355,6 @@ public void CreateButton(
         viewMap.put(id, image);
 
         addViewToParent(parent, image, width, height);
-
-        return id;
     }
 
     // =====================================
@@ -368,21 +364,23 @@ public void CreateButton(
     @SimpleFunction(
             description = "Create a swipeable image slider using URLs separated by new lines"
     )
-    public String CreateImageSlider(
+    public void CreateImageSlider(
             AndroidViewComponent parent,
             String id,
             String imageUrls,
             int width,
             int height) {
 
-        if (!validId(id) || idExists(id)) return "";
+        if (!validId(id) || idExists(id)) return;
 
         ArrayList<String> urls = new ArrayList<>();
 
         if (imageUrls != null) {
+
             String[] parts = imageUrls.split("\\n");
 
             for (String item : parts) {
+
                 String url = item.trim();
 
                 if (!url.isEmpty()) {
@@ -391,7 +389,7 @@ public void CreateButton(
             }
         }
 
-        if (urls.isEmpty()) return "";
+        if (urls.isEmpty()) return;
 
         FrameLayout slider = new FrameLayout(context);
 
@@ -458,8 +456,6 @@ public void CreateButton(
         });
 
         addViewToParent(parent, slider, width, height);
-
-        return id;
     }
 
     // =====================================
@@ -485,6 +481,7 @@ public void CreateButton(
             Bitmap bitmap = null;
 
             try {
+
                 URL imageUrl = new URL(url);
 
                 connection = (HttpURLConnection)
@@ -547,7 +544,6 @@ public void CreateButton(
 
         if (parent == null || urls == null || urls.isEmpty()) return;
 
-        // আগের Indicator থাকলে সরিয়ে দাও
         View oldIndicator = sliderIndicators.get(id);
 
         if (oldIndicator != null &&
@@ -730,7 +726,6 @@ public void CreateButton(
 
         if (urls == null || urls.isEmpty()) return;
 
-        // ব্লকে 1 দিলে প্রথম ছবি
         int index = position - 1;
 
         if (index < 0 || index >= urls.size()) return;
