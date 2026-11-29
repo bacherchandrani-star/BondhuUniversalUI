@@ -72,6 +72,12 @@ private final Handler sliderHandler =
 
 private final Map<String, Runnable> autoSlideTasks =
         new HashMap<>();
+
+    private final Map<String, LinearLayout> sliderDots = new HashMap<>();
+private final Map<String, TextView> sliderCounters = new HashMap<>();
+
+private final Map<String, Integer> sliderActiveColors = new HashMap<>();
+private final Map<String, Integer> sliderInactiveColors = new HashMap<>();
     public BondhuUniversalUI(ComponentContainer container) {
         super(container.$form());
 
@@ -640,7 +646,7 @@ public void NextImage(String id) {
     sliderPositions.put(id, position);
 
     loadSliderImage(id, position);
-
+UpdateSliderIndicator(id);
     ImageChanged(
             id,
             position + 1,
@@ -672,7 +678,7 @@ public void PreviousImage(String id) {
     sliderPositions.put(id, position);
 
     loadSliderImage(id, position);
-
+UpdateSliderIndicator(id);
     ImageChanged(
             id,
             position + 1,
@@ -712,6 +718,41 @@ public void SetSliderPosition(
             urls.get(index)
     );
 }
+
+private void UpdateSliderIndicator(String id) {
+
+    LinearLayout dots = sliderDots.get(id);
+    TextView counter = sliderCounters.get(id);
+
+    ArrayList<String> urls = sliderImages.get(id);
+
+    if (dots == null || urls == null || urls.isEmpty()) {
+        return;
+    }
+
+    int position = sliderPositions.get(id);
+
+    if (counter != null) {
+        counter.setText(
+            (position + 1) + " / " + urls.size()
+        );
+    }
+
+    int activeColor = sliderActiveColors.get(id);
+    int inactiveColor = sliderInactiveColors.get(id);
+
+    for (int i = 0; i < dots.getChildCount(); i++) {
+
+        View dot = dots.getChildAt(i);
+
+        if (i == position) {
+            dot.setBackgroundColor(activeColor);
+        } else {
+            dot.setBackgroundColor(inactiveColor);
+        }
+    }
+}
+    
 
 // =====================================
 // GET SLIDER POSITION
